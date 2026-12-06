@@ -258,6 +258,31 @@ printf '%s' "\${CLASH_TEST_HTTP_STATUS:-200}"
     });
   });
 
+  test('订阅节点的 YAML 键和端口带引号时仍能诊断并检测入口', async () => {
+    const setup = await fixture();
+    await writeFile(
+      join(setup.appDir, 'profiles/main.yaml'),
+      `proxies:
+  - {"name": "官网地址 - https://example.com", "server": "placeholder.example", "port": "80"}
+  - {"name": "节点一", "server": "entry.example.test", "port": "9051"}
+  - {'name': '节点二', 'server': 'entry.example.test', 'port': 7001}
+proxy-groups: []
+`,
+    );
+    const adapter = setup.adapter();
+    await expect(adapter.diagnose()).resolves.toMatchObject({
+      status: 'testable',
+      domain: 'entry.example.test',
+      testedPorts: [7001, 9051],
+      recommendedIp: '198.51.100.20',
+    });
+    await adapter.applyIp('198.51.100.20');
+    await expect(adapter.healthCheck()).resolves.toMatchObject({
+      status: 'healthy',
+      consecutiveFailures: 0,
+    });
+  });
+
   test('唯一 IPv4 仍执行端口检测，并按检测结果决定是否可应用', async () => {
     const setup = await fixture();
     await executable(
